@@ -1,0 +1,11 @@
+services:
+  api:
+    build: ./backend
+    ports: ["8000:8000"]
+    environment:
+      CICADA_DB: /data/cicada.db
+      CICADA_KEY_ACME: ${CICADA_KEY_ACME:-demo-acme-key}
+      CICADA_KEY_GLOBEX: ${CICADA_KEY_GLOBEX:-demo-globex-key}
+    volumes: ["cicada-data:/data"]
+volumes:
+  cicada-data:

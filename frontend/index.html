@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CICADA 2026 – AIOps Observability</title>
+<style>
+:root{--bg:#F6F7F9;--sf:#fff;--tx:#202936;--mu:#64748b;--bd:#e2e5ea;--ac:#2563eb;--ok:#16a34a;--wa:#d97706;--cr:#dc2626;--code:#f1f3f6;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151a;--sf:#1a1e25;--tx:#e6e9ee;--mu:#94a3b8;--bd:#2a303a;--ac:#60a5fa;--ok:#4ade80;--wa:#fbbf24;--cr:#f87171;--code:#111419;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151a;--sf:#1a1e25;--tx:#e6e9ee;--mu:#94a3b8;--bd:#2a303a;--ac:#60a5fa;--ok:#4ade80;--wa:#fbbf24;--cr:#f87171;--code:#111419;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;display:flex;min-height:100vh}
+nav{width:200px;background:var(--sf);border-right:1px solid var(--bd);padding:16px 10px;flex-shrink:0}
+nav b{display:block;font-size:16px;padding:0 8px 14px}nav small{color:var(--mu);font-weight:400}
+nav a{display:block;padding:8px 10px;border-radius:6px;color:var(--mu);text-decoration:none;margin-bottom:2px}
+nav a.on{background:color-mix(in srgb,var(--ac) 12%,transparent);color:var(--ac);font-weight:600}
+main{flex:1;min-width:0;padding:0 20px 24px}
+header{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--bd);margin-bottom:16px;flex-wrap:wrap}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:13px;margin:0 0 8px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}
+.g{display:grid;gap:12px}.c4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.c2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.cd{background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:12px;min-width:0}
+.big{font-size:22px;font-weight:600}.mu{color:var(--mu)}.sm{font-size:12px}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;border:1px solid}
+.EXCELLENT,.ok{color:var(--ok)}.GOOD,.info{color:var(--ac)}.FAIR,.warning{color:var(--wa)}.POOR,.critical,.high{color:var(--cr)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);font-size:13px;vertical-align:top}th{color:var(--mu);font-weight:500;font-size:12px}
+.tw{overflow-x:auto}
+button{font:inherit;padding:5px 10px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:6px;cursor:pointer}button:hover{border-color:var(--ac)}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+pre{background:var(--code);border:1px solid var(--bd);border-radius:6px;padding:10px;margin:0;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+label{display:block;margin:3px 0}input[type=text],input:not([type]),input[type=password]{font:inherit;padding:5px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--sf);color:var(--tx)}#sr a{display:block;padding:4px 6px;color:var(--tx);text-decoration:none;border-radius:4px}#sr a:hover{background:var(--code)}
+@media(max-width:700px){body{flex-direction:column}nav{width:100%;display:flex;flex-wrap:wrap;gap:4px;padding:8px}nav b{width:100%;padding:0 4px 4px}nav a{margin:0}}
+</style></head><body>
+<nav><b>CICADA <small>2026</small></b>
+<a href="#dashboard">Dashboard</a><a href="#privacy">Egress proof</a><a href="#scenarios">Scenario lab</a><a href="#incidents">Incidents</a><a href="#collectors">Collectors</a><a href="#reports">Reports</a></nav>
+<main><header style="position:relative"><div id="hd"></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input id="q" placeholder="Search hosts, alerts, incidents…" oninput="search()" size="22"><button onclick="bell()" title="Notifications">🔔 <span id="bn">0</span></button><input id="au" value="http://localhost:8000" size="18"><input id="ak" type="password" placeholder="Tenant API key" size="13"><button class="p" onclick="connect()">Connect API</button><button onclick="toggleTheme()">Theme</button></div><div id="sr" style="display:none;position:absolute;right:0;top:100%;background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:6px;z-index:20;min-width:280px;max-height:260px;overflow:auto"></div></header><div id="v"></div></main>
+<script>
+const SALT='demo-key-not-a-secret',$=s=>document.querySelector(s),now=()=>Date.now(),rnd=(a,b)=>a+Math.random()*(b-a);
+const fnv=s=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return(h>>>0).toString(16).padStart(8,'0')};
+const utc=t=>new Date(t).toISOString().slice(11,19)+'Z',uid=()=>'p_'+Math.random().toString(36).slice(2,10);
+const STALE=10000; // demo value; spec target is 60s offline detection
+const hosts=[['web-01','prod'],['api-02','prod'],['db-03','prod'],['batch-04','staging']].map(([n,e])=>({n,e,src:'src_'+fnv(SALT+n)+fnv(n+SALT),online:true,cpu:35,mem:50,lat:25,loss:0,lastSeen:now(),spike:null,hist:{cpu:[],lat:[]},health:'EXCELLENT',reason:'',sa:null}));
+const bySrc=Object.fromEntries(hosts.map(h=>[h.src,h]));
+let reachable=true,buffer=[],audit=[],seen=new Set(),dupBlocked=0,received=0,alerts=[],incidents=[],feed=[],localLogs=[],lastPayload=null,remAudit=[],hl=[],cool={},fleet={cpu:[],lat:[]};
+let allow={metrics:true,summary_count:true,risk:true,redaction_count:true,message_redacted:false};
+const CORE=['payload_id','source_id','ts','category','severity'];
+const PATS=[[/password\s*[=:]\s*\S+/gi,'password'],[/api[_-]?key\s*[=:]\s*\S+/gi,'api_key'],[/Bearer\s+[A-Za-z0-9._-]{8,}/g,'bearer_token'],[/AKIA[0-9A-Z]{12,}/g,'cloud_key']];
+function redact(t){let n=0,f=[];for(const[r,k]of PATS)t=t.replace(r,()=>{n++;f.push(k);return'[REDACTED:'+k+']'});return{text:t,n,f}}
+function log(m){feed.unshift(utc(now())+'  '+m);feed.length=12}
+// ---- Tier 1: collector privacy engine (builds the exact object that is sent) ----
+function build(ev){const p={payload_id:uid(),source_id:ev.h.src,ts:new Date().toISOString(),category:ev.cat,severity:ev.sev};
+ if(allow.metrics&&ev.metrics)p.metrics=ev.metrics;if(allow.summary_count&&ev.count!=null)p.summary_count=ev.count;
+ if(allow.risk&&ev.risk)p.risk=ev.risk;if(allow.redaction_count&&ev.rn!=null)p.redaction_count=ev.rn;
+ if(allow.message_redacted&&ev.msg)p.message_redacted=ev.msg;return p} // raw text is never copied
+function send(p){lastPayload=p;const a={ts:now(),id:p.payload_id,cat:p.category,src:p.source_id,bytes:JSON.stringify(p).length,status:''};audit.unshift(a);audit.length=40;
+ if(!reachable||(api.key&&!api.ok)){buffer.push(p);a.status='buffered ('+(api.key?'API':'SaaS')+' unreachable)';return}if(api.key){postApi(p,a);return}a.status=ingest(p)}
+function emit(ev){send(build(ev))}
+// ---- Tier 2: SaaS ingest (idempotent) ----
+function ingest(p){if(seen.has(p.payload_id)){dupBlocked++;return'duplicate rejected'}seen.add(p.payload_id);received++;catCount[p.category]=(catCount[p.category]||0)+1;
+ const h=bySrc[p.source_id];h.lastSeen=now();
+ if(p.metrics)detect(h,p.metrics);
+ if(p.category==='security_summary'&&p.summary_count>=5)addAlert(h,'failed_login',p.risk==='high'?'critical':'warning',p.summary_count+' failed logins in window; risk '+p.risk+' (raw auth records stayed local)');
+ if(p.category==='secret_detected')log('Collector on '+h.n+' redacted '+p.redaction_count+' secret(s); SaaS got metadata only');
+ return'delivered'}
+function stats(a){const m=a.reduce((x,y)=>x+y,0)/a.length;return{m,s:Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length)}}
+function detect(h,m){const s=h.sa||(h.sa={cpu:[],lat:[],mem:[]});
+ if(s.cpu.length>=10){const c=stats(s.cpu),z=(m.cpu-c.m)/Math.max(c.s,2),l=stats(s.lat);
+  if(z>3&&m.cpu>80)addAlert(h,'cpu_anomaly',m.cpu>92?'critical':'warning','CPU '+m.cpu.toFixed(0)+'% vs baseline '+c.m.toFixed(0)+'% (z='+z.toFixed(1)+', score '+Math.min(1,z/6).toFixed(2)+'); memory '+m.mem.toFixed(0)+'%');
+  if(m.lat>3*l.m&&m.lat>100)addAlert(h,'latency',m.lat>200?'critical':'warning','Latency '+m.lat.toFixed(0)+' ms vs baseline '+l.m.toFixed(0)+' ms ('+(m.lat/l.m).toFixed(1)+'x)')}
+ for(const k of['cpu','lat','mem']){s[k].push(m[k]);if(s[k].length>30)s[k].shift()}}
+function addAlert(h,type,sev,text){const k=h.n+type;if(cool[k]&&now()-cool[k]<30000)return;cool[k]=now();
+ const a={id:'ALR-'+(alerts.length+1),ts:now(),sev,h,type,text};alerts.unshift(a);
+ let inc=incidents.find(i=>i.h===h&&i.status!=='resolved'&&now()-i.updated<60000);
+ if(!inc){inc={id:'INC-'+(1001+incidents.length),h,status:'open',created:now(),alerts:[],sev,remed:null};incidents.unshift(inc)}
+ inc.alerts.push(a);a.inc=inc.id;inc.updated=now();if(sev==='critical')inc.sev='critical';
+ const t=new Set(inc.alerts.map(x=>x.type));
+ if(t.has('cpu_anomaly')&&t.has('latency')){inc.cause='Resource saturation on '+h.n+' is the likely common cause of the latency increase';inc.action='Inspect top processes on '+h.n+'; drain traffic from the node (simulated remediation)'}
+ else if(t.has('failed_login')){inc.cause='Possible credential brute-force against '+h.n;inc.action='Rate-limit the source, enforce MFA, review auth policy'}
+ else if(t.has('latency')){inc.cause='Network path degradation to '+h.n;inc.action='Check upstream links and recent routing changes'}
+ else if(t.has('collector_offline')){inc.cause='Collector on '+h.n+' stopped reporting';inc.action='Check host power and collector service; data is buffered locally'}
+ else{inc.cause='Workload spike on '+h.n;inc.action='Review recent deploys and top consumers'}
+ log(a.id+' '+sev+' '+type+' on '+h.n+' -> '+inc.id)}
+function health(h){const m=h.sa&&{cpu:h.cpu,mem:h.mem,lat:h.lat};const age=now()-h.lastSeen;let s,r;
+ if(age>STALE){s='POOR';r='Stale telemetry: last data '+Math.round(age/1000)+'s ago (threshold '+STALE/1000+'s)'}
+ else if(h.cpu>90||h.lat>250||h.loss>5){s='POOR';r='Critical: cpu '+h.cpu.toFixed(0)+'%, latency '+h.lat.toFixed(0)+' ms'}
+ else if(h.cpu>75||h.mem>85||h.lat>120){s='FAIR';r='Elevated: cpu '+h.cpu.toFixed(0)+'%, mem '+h.mem.toFixed(0)+'%, latency '+h.lat.toFixed(0)+' ms'}
+ else if(h.cpu>55||h.lat>60){s='GOOD';r='Minor deviation within tolerance'}
+ else{s='EXCELLENT';r='Reporting; metrics within baseline'}
+ if(s!==h.health){hl.unshift(utc(now())+' '+h.n+': '+h.health+' -> '+s+' ('+r+')');hl.length=10;
+  if(s==='POOR'&&age>STALE&&!h.online)addAlert(h,'collector_offline','critical','No heartbeat for '+Math.round(age/1000)+'s')}
+ h.health=s;h.reason=r}
+function tick(){let c=0,l=0,n=0;for(const h of hosts){if(h.online){const sp=h.spike&&now()<h.spike.until?h.spike:null;
+  h.cpu=sp&&sp.cpu?sp.cpu+rnd(-2,2):35+(h.cpu-35)*.7+rnd(-5,5);h.mem=sp&&sp.mem?sp.mem+rnd(-2,2):50+(h.mem-50)*.8+rnd(-2,2);h.lat=sp&&sp.lat?sp.lat+rnd(-8,8):25+(h.lat-25)*.6+rnd(-5,5);h.loss=sp&&sp.lat?rnd(1,4):0;
+  h.cpu=Math.max(5,Math.min(99,h.cpu));h.mem=Math.max(20,Math.min(99,h.mem));h.lat=Math.max(5,h.lat);
+  emit({h,cat:'metrics',sev:'info',metrics:{cpu:+h.cpu.toFixed(1),mem:+h.mem.toFixed(1),lat:+h.lat.toFixed(1),loss:+h.loss.toFixed(1)}});
+  h.hist.cpu.push(h.cpu);h.hist.lat.push(h.lat);if(h.hist.cpu.length>60){h.hist.cpu.shift();h.hist.lat.shift()};c+=h.cpu;l+=h.lat;n++}}
+ if(n){fleet.cpu.push(c/n);fleet.lat.push(l/n);for(const k in fleet)if(fleet[k].length>60)fleet[k].shift()}
+ hosts.forEach(health);snaps.push({cpu:n?c/n:0,lat:n?l/n:0,rec:received,inc:incidents.filter(i=>i.status!=='resolved').length,on:hosts.filter(h=>now()-h.lastSeen<STALE).length});if(snaps.length>30)snaps.shift();if(api.key)ping();sig()}
+let lastSig='';function sig(){const v=location.hash.slice(1)||'dashboard';if(v==='dashboard'||v==='privacy'){R();return}const s=[incidents.length,alerts.length,feed.length,audit.length,reachable,buffer.length,incidents.map(i=>i.status+i.remed+i.alerts.length).join(),hosts.map(h=>h.online).join(),api.ok,api.msg].join('|');if(s!==lastSig){lastSig=s;R()}}
+// ---- scenarios ----
+const H=i=>hosts[i];
+const SC=[
+['1. Secret in raw log','Raw log with dummy credentials stays local; only redacted metadata is sent.',()=>{const h=H(0),raw='auth-svc login ok user=admin password=Hunter2!Demo api_key=sk_live_DEMO1234567890 from 10.0.4.7',r=redact(raw);
+ localLogs.unshift({ts:now(),h,raw,red:r.text,f:r.f});emit({h,cat:'secret_detected',sev:'warning',rn:r.n,msg:r.text});res('privacy','Secret detected and redacted locally. Open Egress proof: the raw log (left) never left; the payload (right) is all SaaS received.')}],
+['2. SaaS connectivity loss','Link drops 8s: payloads buffer locally, then flush with retry; a retried payload is rejected as a duplicate.',()=>{if(!reachable)return;reachable=false;log('Scenario 2: SaaS link down; collectors buffering');res('dashboard','SaaS link is down for 8s. Watch the header and Tier 1 buffered count rise, then the backlog is delivered and a duplicate retry is rejected.');
+ setTimeout(()=>{reachable=true;const b=buffer;buffer=[];const ids=b.map(p=>p.payload_id);b.forEach(p=>{const a=audit.find(x=>x.id===p.payload_id);if(api.key&&a)postApi(p,a,'retry: ');else{ingest(p);if(a)a.status='delivered after retry'}});
+  if(b.length){const ra={ts:now(),id:b[0].payload_id,cat:'retry',src:b[0].source_id,bytes:0,status:''};audit.unshift(ra);if(api.key)postApi(b[0],ra,'duplicate retry: ');else ra.status='retry '+ingest(b[0])}
+  log('Link restored: '+b.length+' buffered payloads delivered, duplicate retry rejected ('+dupBlocked+' total)')},8000)}],
+['3. Repeated failed logins','8 failed logins analysed locally; SaaS gets a count and risk level only.',()=>{const h=H(1);for(let i=0;i<8;i++)localLogs.unshift({ts:now(),h,raw:'sshd: Failed password for root from 203.0.113.9 port '+(40000+i),red:'sshd: Failed [REDACTED:password] for root from 203.0.113.9',f:['password']});
+ emit({h,cat:'security_summary',sev:'critical',count:8,risk:'high'});res('incidents','8 failed logins analysed locally; only a count and risk level were sent. Open Incidents for the security alert.')}],
+['4. Network latency spike','Latency on api-02 jumps to ~320 ms for 14s and is compared to baseline.',()=>{H(1).spike={lat:320,until:now()+14000};log('Scenario 4: latency spike injected on api-02');res('incidents','Latency spike running on api-02 for 14s. An alert with baseline comparison appears in Incidents within a few seconds.')}],
+['5. CPU / memory anomaly','db-03 CPU to ~97% and memory to ~90% for 14s; z-score vs rolling baseline.',()=>{H(2).spike={cpu:97,mem:90,until:now()+14000};log('Scenario 5: resource anomaly injected on db-03');res('incidents','CPU/memory anomaly on db-03 for 14s. Alert with z-score and baseline appears in Incidents within a few seconds.')}],
+['6. Multiple related alerts','CPU, latency and login alerts on web-01 merge into one incident with a probable cause.',()=>{const h=H(0);h.spike={cpu:96,mem:88,lat:290,until:now()+14000};setTimeout(()=>emit({h,cat:'security_summary',sev:'warning',count:6,risk:'medium'}),3000);log('Scenario 6: correlated fault injected on web-01');res('incidents','Correlated fault on web-01. CPU, latency and login alerts merge into one incident within ~5s.')}]];
+let lastRun=null;function res(l,t){lastRun={l,t}}
+function run(i){SC[i][2]();R()}
+function toggleOff(i,off){const h=hosts[i];h.online=!off;if(!off)h.lastSeen=now();log('Collector '+h.n+(off?' set OFFLINE (simulated)':' restored'))}
+function setSt(id,s){incidents.find(i=>i.id===id).status=s;R()}
+function rem(id,ok){const i=incidents.find(x=>x.id===id);i.remed=ok?'approved':'rejected';remAudit.unshift(utc(now())+' '+id+' remediation '+i.remed+' by operator (simulated, no real action taken). Rollback: restore traffic weights on '+i.h.n);if(ok)i.h.spike=null;R()}
+function setAllow(k,v){allow[k]=v;R()}
+let theme=null;function toggleTheme(){const sys=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';theme=(theme||sys)==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',theme)}
+// ---- views ----
+const catCount={},COL=['#2563eb','#16a34a','#d97706','#9333ea'];
+const api={url:'',key:'',tenant:'',ok:false,msg:''},snaps=[];let seenN=0;
+function postApi(p,a,pre=''){fetch(api.url+'/api/v1/ingest',{method:'POST',headers:{'Content-Type':'application/json','X-API-Key':api.key},body:JSON.stringify(p)}).then(async r=>{const j=await r.json().catch(()=>({}));if(r.ok&&j.status==='accepted'){ingest(p);a.status=pre+'delivered (API accepted)'}else if(r.ok){dupBlocked++;a.status=pre+'duplicate rejected by API'}else a.status=pre+'rejected by API ('+r.status+')'}).catch(()=>{a.status='buffered (API unreachable)';buffer.push(p);api.ok=false})}
+function ping(){fetch(api.url+'/api/v1/health').then(r=>{if(r.ok&&!api.ok){api.ok=true;const b=buffer;buffer=[];b.forEach(p=>postApi(p,audit.find(x=>x.id===p.payload_id)||{},'after retry: '))}}).catch(()=>{api.ok=false})}
+async function connect(){const u=$('#au').value.replace(/\/$/,''),k=$('#ak').value;try{const r=await fetch(u+'/api/v1/tenants/me',{headers:{'X-API-Key':k}});if(r.ok){api.url=u;api.key=k;api.tenant=(await r.json()).tenant;api.ok=true;api.msg=''}else{api.msg='API rejected the key ('+r.status+')'}}catch(e){api.msg='Cannot reach API at '+u}R()}
+function bell(){seenN=alerts.length;location.hash='incidents';R()}
+function search(){const q=$('#q').value.toLowerCase(),o=[];if(q){hosts.forEach(h=>{if((h.n+h.e+h.src).toLowerCase().includes(q))o.push(['Host '+h.n,'dashboard'])});alerts.forEach(a=>{if((a.id+a.type+a.text+a.h.n).toLowerCase().includes(q))o.push([a.id+' '+a.type+' · '+a.h.n,'incidents'])});incidents.forEach(i=>{if((i.id+i.cause+i.h.n).toLowerCase().includes(q))o.push([i.id+' · '+i.cause,'incidents'])})}$('#sr').innerHTML=o.slice(0,8).map(x=>`<a href="#${x[1]}" onclick="$('#q').value='';search()">${x[0]}</a>`).join('')||(q?'<span class="mu sm">No matches</span>':'');$('#sr').style.display=q?'block':'none'}
+function kpi(l,v,d,sub,arr,max,bad){const col=d===0?'var(--mu)':((d>0)===!!bad?'var(--cr)':'var(--ok)');return`<div class="cd"><h3>${l}</h3><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:6px"><div><div class="big">${v}</div><div class="sm" style="color:${col}">${d>0?'▲ ':d<0?'▼ ':'– '}${Math.abs(d).toFixed(1)} ${sub} vs 20s ago</div></div><div style="width:80px">${spark(arr,max,'var(--ac)')}</div></div></div>`}
+function KP(){const r=snaps[Math.max(0,snaps.length-10)]||{cpu:0,lat:0,rec:0,inc:0,on:0},c=snaps[snaps.length-1]||r;return kpi('Avg CPU',c.cpu.toFixed(0)+'%',c.cpu-r.cpu,'pp',fleet.cpu,100,1)+kpi('Avg latency',c.lat.toFixed(0)+' ms',c.lat-r.lat,'ms',fleet.lat,350,1)+kpi('Collectors reporting',c.on+' / '+hosts.length,c.on-r.on,'',[],1,0)+kpi('Active incidents',c.inc,c.inc-r.inc,'',[],1,1)+kpi('Payloads received',received,received-r.rec,'new',[],1,0)+kpi('Buffered / dupes blocked',buffer.length+' / '+dupBlocked,0,'',[],1,1)}
+function csv(k){const iso=t=>new Date(t).toISOString(),D={inc:[['id','host','severity','status','created_utc','cause'],...incidents.map(i=>[i.id,i.h.n,i.sev,i.status,iso(i.created),i.cause])],aud:[['time_utc','payload_id','category','bytes','status'],...audit.map(a=>[iso(a.ts),a.id,a.cat,a.bytes,a.status])],hst:[['host','env','health','cpu','mem','latency_ms','last_data_utc','reason'],...hosts.map(h=>[h.n,h.e,h.health,h.cpu.toFixed(1),h.mem.toFixed(1),h.lat.toFixed(1),iso(h.lastSeen),h.reason])],alr:[['id','time_utc','severity','host','type','text'],...alerts.map(a=>[a.id,iso(a.ts),a.sev,a.h.n,a.type,a.text])]}[k];const t=D.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='cicada-'+k+'.csv';a.click()}
+function lines(key,max,unit){const W=420,Hh=170,L=30;let g='';for(let i=0;i<=4;i++){const y=10+i*(Hh-30)/4;g+='<line x1="'+L+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="var(--bd)"/><text x="0" y="'+(y+4)+'" font-size="10" fill="var(--mu)">'+Math.round(max-i*max/4)+'</text>'}
+ const ls=hosts.map((h,i)=>{const a=h.hist[key];if(a.length<2)return'';return'<polyline fill="none" stroke="'+COL[i]+'" stroke-width="1.8" points="'+a.map((v,j)=>(L+j/59*(W-L)).toFixed(1)+','+(10+(1-Math.min(v,max)/max)*(Hh-30)).toFixed(1)).join(' ')+'"/>'}).join('');
+ return'<svg viewBox="0 0 '+W+' '+Hh+'" width="100%">'+g+ls+'</svg><div class="sm mu">'+hosts.map((h,i)=>'<span style="color:'+COL[i]+'">●</span> '+h.n).join(' &nbsp; ')+' · '+unit+'</div>'}
+function gauge(sc){const P=(d,r)=>(100+r*Math.cos(d*Math.PI/180)).toFixed(1)+' '+(100-r*Math.sin(d*Math.PI/180)).toFixed(1);const cs=['var(--cr)','var(--wa)','#84cc16','var(--ok)'];
+ const seg=cs.map((c,i)=>'<path d="M'+P(180-i*45,80)+' A80 80 0 0 1 '+P(180-(i+1)*45,80)+'" stroke="'+c+'" stroke-width="16" fill="none"/>').join('');const n=P(180-sc*1.8,62).split(' ');
+ return'<svg viewBox="0 0 200 115" width="100%" style="max-width:260px">'+seg+'<line x1="100" y1="100" x2="'+n[0]+'" y2="'+n[1]+'" stroke="var(--tx)" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="5" fill="var(--tx)"/></svg>'}
+function bars(o,tot){const e=Object.entries(o);return e.length?e.map(([k,v])=>'<div style="margin:7px 0"><div class="sm" style="display:flex;justify-content:space-between"><span>'+k+'</span><span class="mu">'+v+'</span></div><div style="height:7px;background:var(--code);border-radius:4px"><div style="height:7px;width:'+(v/tot*100)+'%;background:var(--ac);border-radius:4px"></div></div></div>').join(''):'<p class="mu sm">No data yet</p>'}
+const pill=s=>'<span class="pill '+s+'">'+s+'</span>';
+function spark(a,max,col){if(a.length<2)return'';const p=a.map((v,i)=>(i/(59)*300).toFixed(1)+','+(70-Math.min(v,max)/max*66).toFixed(1)).join(' ');return'<svg viewBox="0 0 300 70" width="100%" height="70"><polyline fill="none" stroke="'+col+'" stroke-width="1.6" points="'+p+'"/></svg>'}
+const ord=['EXCELLENT','GOOD','FAIR','POOR'];
+const V={
+dashboard(){const sc=Math.round(hosts.reduce((a,h)=>a+{EXCELLENT:100,GOOD:80,FAIR:55,POOR:15}[h.health],0)/hosts.length),sev=alerts.reduce((o,a)=>(o[a.sev]=(o[a.sev]||0)+1,o),{}),w=hosts.reduce((a,h)=>ord.indexOf(h.health)>ord.indexOf(a)?h.health:a,'EXCELLENT'),on=hosts.filter(h=>now()-h.lastSeen<STALE).length,open=incidents.filter(i=>i.status!=='resolved').length;
+ return'<h2>Overview</h2><div class="g c2" style="margin-bottom:6px"><div class="cd" style="border-left:3px solid var(--ok)"><h3>Tier 1 · Customer environment</h3><div class="sm">Local collector + privacy engine. Raw data stays here.</div><div class="sm mu">Raw logs held locally: '+localLogs.length+' · secrets redacted: '+localLogs.reduce((a,l)=>a+l.f.length,0)+' · buffered: '+buffer.length+'</div></div><div class="cd" style="border-left:3px solid var(--ac)"><h3>Tier 2 · SaaS platform · tenant acme-demo</h3><div class="sm">Receives approved metadata only.</div><div class="sm mu">Payloads ingested: '+received+' · duplicates blocked: '+dupBlocked+' · open incidents: '+open+'</div></div></div><div class="sm mu" style="margin:0 0 12px;text-align:center">Tier 1 → privacy boundary (allow-list, redaction, pseudonymous IDs, authenticated transfer) → Tier 2</div><div class="g c4">'+KP()+'</div>'+
+ '<div class="g c2" style="margin-top:12px"><div class="cd"><h3>CPU % by host (live)</h3>'+lines('cpu',100,'%')+'</div><div class="cd"><h3>Fleet health score</h3><div style="text-align:center">'+gauge(sc)+'<div class="big '+w+'">'+w+' · '+sc+'</div><div class="sm mu">Weighted from per-host health states</div></div></div></div><div class="g c2" style="margin-top:12px"><div class="cd"><h3>Latency ms by host (live)</h3>'+lines('lat',350,'ms')+'</div><div class="cd"><h3>Alerts by severity</h3>'+bars(sev,alerts.length||1)+'<h3 style="margin-top:14px">Payloads by category</h3>'+bars(catCount,received||1)+'</div></div>'+
+ '<div class="cd tw" style="margin-top:12px"><h3>Monitored systems</h3><table><tr><th>Host</th><th>Env</th><th>Source ID (pseudonym)</th><th>Health</th><th>CPU</th><th>Mem</th><th>Latency</th><th>Last data</th><th>Reason</th><th></th></tr>'+
+ hosts.map((h,i)=>'<tr><td>'+h.n+'</td><td>'+h.e+'</td><td class="sm">'+h.src+'</td><td>'+pill(h.health)+'</td><td>'+h.cpu.toFixed(0)+'%</td><td>'+h.mem.toFixed(0)+'%</td><td>'+h.lat.toFixed(0)+' ms</td><td>'+utc(h.lastSeen)+'</td><td class="sm">'+h.reason+'</td><td>'+(h.online?'<button onclick="toggleOff('+i+',true)">Simulate offline</button>':'<button class="p" onclick="toggleOff('+i+',false)">Restore</button>')+'</td></tr>').join('')+'</table></div>'+
+ '<div class="g c2" style="margin-top:12px"><div class="cd"><h3>Live activity</h3><pre>'+(feed.join('\n')||'Waiting for events…')+'</pre></div><div class="cd"><h3>Health transitions (UTC)</h3><pre>'+(hl.join('\n')||'No transitions yet')+'</pre></div></div>'},
+privacy(){const L=localLogs[0],P=lastPayload;
+ return'<h2>Egress proof and privacy center</h2><div class="g c2"><div class="cd"><h3>Local customer environment (never leaves)</h3>'+(L?'<div class="sm mu">Raw log · '+L.h.n+' · '+utc(L.ts)+'</div><pre>'+L.raw.replace(/</g,'&lt;')+'</pre><div class="sm mu" style="margin-top:8px">Detected: '+(L.f.join(', ')||'none')+'</div><div class="sm mu">After redaction:</div><pre>'+L.red+'</pre>':'<p class="mu">No raw logs yet.</p><button class="p" onclick="run(0)">Inject secret-in-log (Scenario 1)</button>')+'<div class="sm mu" style="margin-top:8px">Local-only records held: '+localLogs.length+'</div></div>'+
+ '<div class="cd"><h3>Approved SaaS payload (exact object sent)</h3><pre>'+(P?JSON.stringify(P,null,2):'No payload yet')+'</pre></div></div>'+
+ '<div class="g c2" style="margin-top:12px"><div class="cd"><h3>Field allow-list</h3><div class="sm mu">Always sent: '+CORE.join(', ')+'<br>Never sendable: raw_log, credentials, payloads</div>'+Object.keys(allow).map(k=>'<label><input type="checkbox" '+(allow[k]?'checked':'')+' onchange="setAllow(\''+k+'\',this.checked)"> '+k+'</label>').join('')+'<div class="sm mu">Changes apply to the next payload built.</div></div>'+
+ '<div class="cd tw"><h3>Transfer audit</h3><table><tr><th>Time</th><th>Payload</th><th>Type</th><th>Bytes</th><th>Status</th></tr>'+audit.slice(0,10).map(a=>'<tr><td>'+utc(a.ts)+'</td><td class="sm">'+a.id+'</td><td>'+a.cat+'</td><td>'+a.bytes+'</td><td>'+a.status+'</td></tr>').join('')+'</table></div></div>'},
+scenarios(){return'<h2>Scenario lab</h2><p class="mu">Each button triggers a real event in the pipeline above. Results appear on Dashboard, Egress proof and Incidents.</p><div class="g c2">'+SC.map((s,i)=>'<div class="cd"><b>'+s[0]+'</b><p class="mu sm">'+s[1]+'</p><button class="p" onclick="run('+i+')">Run scenario</button></div>').join('')+'</div>'+(lastRun?'<div class="cd" style="margin-top:12px;border-color:var(--ac)"><h3>Result</h3><p>'+lastRun.t+'</p><a href="#'+lastRun.l+'"><button class="p">Open '+lastRun.l+'</button></a> <a href="#incidents"><button>Incidents</button></a></div>':'')+'<div class="cd" style="margin-top:12px"><h3>Activity</h3><pre>'+(feed.join('\n')||'No events yet')+'</pre></div>'},
+reports(){const B=(l,f)=>`<button class="p" onclick="csv('${f}')">${l}</button> `;return'<h2>Reports</h2><div class="g c4">'+KP()+'</div><div class="cd" style="margin-top:12px"><p class="mu sm">CSV export works when you open the downloaded project file locally.</p>'+B('Incidents CSV','inc')+B('Egress audit CSV','aud')+B('Health CSV','hst')+B('Alerts CSV','alr')+'</div><div class="cd tw" style="margin-top:12px"><h3>Egress audit (latest)</h3><table><tr><th>Time</th><th>Payload</th><th>Type</th><th>Status</th></tr>'+audit.slice(0,12).map(a=>'<tr><td>'+utc(a.ts)+'</td><td class="sm">'+a.id+'</td><td>'+a.cat+'</td><td>'+a.status+'</td></tr>').join('')+'</table></div>'},
+collectors(){return'<h2>Collectors</h2><div class="g c4">'+KP()+'</div><div class="cd tw" style="margin-top:12px"><table><tr><th>Collector (pseudonym)</th><th>Host</th><th>Version</th><th>Status</th><th>Last transmission</th><th>Queue</th><th></th></tr>'+hosts.map((h,i)=>`<tr><td class="sm">${h.src}</td><td>${h.n}</td><td>0.1</td><td>${pill(now()-h.lastSeen<STALE?'GOOD':'POOR')} ${now()-h.lastSeen<STALE?'online':'offline'}</td><td>${utc(h.lastSeen)}</td><td>${buffer.filter(p=>p.source_id===h.src).length} buffered</td><td>${h.online?`<button onclick="toggleOff(${i},true)">Simulate offline</button>`:`<button class="p" onclick="toggleOff(${i},false)">Restore</button>`}</td></tr>`).join('')+'</table></div>'},
+incidents(){return'<h2>Incidents</h2>'+(incidents.length?incidents.map(i=>'<div class="cd" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+i.id+' · '+i.h.n+'</b><span>'+pill(i.sev)+' '+pill(i.status)+'</span></div><div class="sm mu">First detected '+utc(i.created)+' · updated '+utc(i.updated)+' · '+i.alerts.length+' correlated alert(s)</div><p><b>Probable cause:</b> '+i.cause+'<br><b>Recommended:</b> '+i.action+'</p><pre>'+i.alerts.map(a=>utc(a.ts)+' '+a.type+' ['+a.sev+'] '+a.text).join('\n')+'</pre><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button onclick="setSt(\''+i.id+'\',\'investigating\')">Investigate</button><button onclick="setSt(\''+i.id+'\',\'resolved\')">Resolve</button>'+(i.remed?'<span class="mu sm">Remediation '+i.remed+'</span>':'<button class="p" onclick="rem(\''+i.id+'\',true)">Approve remediation (simulated)</button><button onclick="rem(\''+i.id+'\',false)">Reject</button>')+'</div></div>').join(''):'<p class="mu">No incidents yet.</p><button class="p" onclick="run(5)">Run Scenario 6 (correlated alerts)</button>')+(remAudit.length?'<div class="cd"><h3>Remediation audit</h3><pre>'+remAudit.join('\n')+'</pre></div>':'')}};
+function R(){const v=(location.hash.slice(1)||'dashboard');const f=V[v]||V.dashboard;if(document.activeElement&&document.activeElement.type==='checkbox'&&v==='privacy')return;$('#v').innerHTML=f();
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));
+ $('#hd').innerHTML='<span class="pill info">SIMULATED TELEMETRY</span> <span class="sm mu">Tenant: '+(api.key?api.tenant+' (verified by API)':'acme-demo (simulated)')+' · UTC</span> &nbsp; <span class="sm"><span class="dot" style="background:var(--'+((api.key?api.ok:reachable)?'ok':'cr')+')"></span>'+(api.key?(api.ok?'Real API connected':'API unreachable · buffering '+buffer.length):(reachable?'SaaS link (simulated)':'SaaS unreachable · buffering '+buffer.length))+'</span>'+(api.msg?' <span class="sm" style="color:var(--cr)">'+api.msg+'</span>':'');$('#bn').textContent=Math.max(0,alerts.length-seenN)}
+addEventListener('hashchange',R);setInterval(tick,2000);tick();
+</script></body></html>

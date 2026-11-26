@@ -1,0 +1,384 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SentinelOps | Secure AIOps</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+
+<body>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <a class="brand" href="#">
+            <span class="logo">S</span>
+            <span>
+                <b>SentinelOps</b>
+                <small>SECURE OBSERVABILITY</small>
+            </span>
+        </a>
+
+        <div class="side-label">WORKSPACE</div>
+
+        <nav>
+            <a class="active" href="#overview">▦ &nbsp; Overview</a>
+            <a href="#trust">⬡ &nbsp; Trust boundary</a>
+            <a href="#incidents">⚑ &nbsp; Incidents</a>
+            <a href="#local">▣ &nbsp; Local collector</a>
+            <a href="#egress">⇧ &nbsp; Egress proof</a>
+        </nav>
+
+        <div class="side-bottom">
+            <span class="online-dot"></span>
+            <span>ap-south-1 · Demo tenant</span>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main>
+
+        <!-- Header -->
+        <header>
+            <div class="crumb">
+                Workspace <span>/</span> <b>Overview</b>
+            </div>
+
+            <div class="header-right">
+                <span class="privacy-pill">
+                    ● Privacy boundary active
+                </span>
+                <span id="clock">UTC --:--:--</span>
+            </div>
+        </header>
+
+        <section class="page" id="overview">
+
+            <!-- Page Heading -->
+            <div class="heading">
+                <div>
+                    <div class="eyebrow">
+                        OBSERVABILITY CENTER · LIVE DEMO
+                    </div>
+
+                    <h1>Operational overview</h1>
+
+                    <p>
+                        Live telemetry from the local collector,
+                        processed and stored as approved metadata.
+                    </p>
+                </div>
+
+                <button class="primary" id="refresh">
+                    ↻ Refresh data
+                </button>
+            </div>
+
+            <!-- Privacy Banner -->
+            <div class="banner">
+                <b>✓ Raw customer data remains local.</b>
+
+                <span>
+                    Only allow-listed metrics, pseudonymous source IDs
+                    and concise event summaries are sent to the SaaS tier.
+                </span>
+
+                <a href="#trust">Review boundary →</a>
+            </div>
+
+            <!-- Metrics -->
+            <div class="metrics">
+
+                <article>
+                    <small>Metadata events received</small>
+                    <strong id="events">—</strong>
+                    <em>Unique payloads in SaaS</em>
+                </article>
+
+                <article>
+                    <small>Monitored sources</small>
+                    <strong id="sources">—</strong>
+                    <em>Pseudonymous source IDs</em>
+                </article>
+
+                <article>
+                    <small>Open incidents</small>
+                    <strong id="incidents">—</strong>
+                    <em id="high">— high / critical</em>
+                </article>
+
+                <article>
+                    <small>Local delivery queue</small>
+                    <strong id="queue">—</strong>
+                    <em>Buffered for retry</em>
+                </article>
+
+            </div>
+
+            <!-- Collector and Trust Boundary -->
+            <div class="two-col">
+
+                <!-- Local Collector -->
+                <section class="panel" id="local">
+
+                    <div class="panel-title">
+                        <div>
+                            <h2>Local collector</h2>
+                            <p>Tier 1 · Customer environment</p>
+                        </div>
+
+                        <span class="pill green" id="collectorStatus">
+                            Checking…
+                        </span>
+                    </div>
+
+                    <div class="local-grid">
+
+                        <div>
+                            <small>Collector ID</small>
+                            <b>collector-acme-01</b>
+                        </div>
+
+                        <div>
+                            <small>Last heartbeat</small>
+                            <b id="heartbeat">—</b>
+                        </div>
+
+                        <div>
+                            <small>Raw events stored locally</small>
+                            <b id="rawCount">—</b>
+                        </div>
+
+                        <div>
+                            <small>Pending outbox</small>
+                            <b id="queueDetail">—</b>
+                        </div>
+
+                    </div>
+
+                    <h3 class="subhead">
+                        Raw event stream
+                        <span class="local-only">LOCAL ONLY</span>
+                    </h3>
+
+                    <div class="raw-list" id="rawList">
+                        <div class="empty">
+                            Waiting for local collector…
+                        </div>
+                    </div>
+
+                </section>
+
+                <!-- Trust Boundary -->
+                <section class="panel" id="trust">
+
+                    <div class="panel-title">
+                        <div>
+                            <h2>Trust boundary</h2>
+                            <p>Data transformation before egress</p>
+                        </div>
+
+                        <span class="pill green">Enforced</span>
+                    </div>
+
+                    <div class="flow">
+
+                        <div class="flow-card">
+                            <b>01 · Collect</b>
+                            <span>Raw metrics, logs and signals</span>
+                        </div>
+
+                        <div class="flow-card">
+                            <b>02 · Protect</b>
+                            <span>Redact secrets · pseudonymize source</span>
+                        </div>
+
+                        <div class="flow-card">
+                            <b>03 · Allow-list</b>
+                            <span>Only approved schema fields</span>
+                        </div>
+
+                        <div class="flow-card cloud">
+                            <b>04 · SaaS ingest</b>
+                            <span>Metadata only · tenant scoped</span>
+                        </div>
+
+                    </div>
+
+                    <div class="blocked">
+                        <b>Never sent to SaaS</b>
+                        <span>Raw log bodies</span>
+                        <span>Passwords / tokens</span>
+                        <span>Personal identifiers</span>
+                        <span>Request payloads</span>
+                    </div>
+
+                </section>
+
+            </div>
+
+            <!-- AIOps Incidents -->
+            <section class="panel" id="incidents">
+
+                <div class="panel-title">
+                    <div>
+                        <h2>AIOps incident intelligence</h2>
+
+                        <p>
+                            Related signals are grouped with evidence
+                            and an operator-ready recommendation.
+                        </p>
+                    </div>
+
+                    <span class="pill blue">Explainable</span>
+                </div>
+
+                <div id="incidentList" class="incident-list">
+                    <div class="empty">
+                        No incidents yet. Inject a scenario to see
+                        detection and correlation.
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Egress Proof -->
+            <section class="panel" id="egress">
+
+                <div class="panel-title">
+                    <div>
+                        <h2>Egress proof</h2>
+
+                        <p>
+                            Exact payloads accepted by SaaS, as recorded
+                            by the local collector before/after delivery.
+                        </p>
+                    </div>
+
+                    <span class="pill green">Allow-list only</span>
+                </div>
+
+                <div class="egress-grid">
+
+                    <div>
+                        <h3 class="subhead">Local delivery audit</h3>
+
+                        <div id="egressList" class="egress-list">
+                            <div class="empty">
+                                No payloads delivered yet.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="subhead">Latest metadata payload</h3>
+
+                        <pre id="payload">{
+    "status": "Waiting for first delivery"
+}</pre>
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- Demo Scenarios -->
+            <section class="panel demo">
+
+                <div class="panel-title">
+                    <div>
+                        <h2>Live validation scenarios</h2>
+
+                        <p>
+                            Inject a scenario into the local collector.
+                            Watch local raw data, metadata delivery
+                            and AIOps output.
+                        </p>
+                    </div>
+
+                    <span class="pill">DEMO CONTROLS</span>
+                </div>
+
+                <div class="scenario-grid">
+
+                    <button data-scenario="cpu">
+                        <b>CPU + memory anomaly</b>
+                        <small>
+                            Correlate resource and latency signals
+                        </small>
+                    </button>
+
+                    <button data-scenario="latency">
+                        <b>Network degradation</b>
+                        <small>
+                            Latency and packet loss together
+                        </small>
+                    </button>
+
+                    <button data-scenario="login">
+                        <b>Failed login burst</b>
+                        <small>
+                            Local security summary, no raw identities
+                        </small>
+                    </button>
+
+                    <button data-scenario="collector">
+                        <b>Collector heartbeat loss</b>
+                        <small>
+                            Critical offline signal
+                        </small>
+                    </button>
+
+                    <button data-scenario="secret">
+                        <b>Secret redaction test</b>
+                        <small>
+                            Prove secret remains local
+                        </small>
+                    </button>
+
+                </div>
+
+                <!-- Controls -->
+                <div class="control-row">
+
+                    <button class="secondary" id="pause">
+                        Pause SaaS ingestion
+                    </button>
+
+                    <button class="secondary" id="resume">
+                        Resume SaaS ingestion
+                    </button>
+
+                    <button class="secondary" id="flush">
+                        Retry local outbox
+                    </button>
+
+                    <span id="controlMessage">
+                        Ready for demonstration.
+                    </span>
+
+                </div>
+
+            </section>
+
+            <!-- Footer -->
+            <footer>
+                SentinelOps · Secure AIOps Observability
+
+                <span>
+                    Demo environment · Do not use with production secrets
+                </span>
+            </footer>
+
+        </section>
+    </main>
+
+    <!-- Notification -->
+    <div class="toast" id="toast"></div>
+
+    <!-- JavaScript -->
+    <script src="/static/app.js"></script>
+
+</body>
+</html>
